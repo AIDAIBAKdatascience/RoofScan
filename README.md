@@ -1,6 +1,6 @@
 # RoofScan
 
-**Живое демо:** <img width="1107" height="506" alt="image" src="https://github.com/user-attachments/assets/2ec22fae-2676-418f-b055-c7d37fc4cb62" />
+**Живое демо:** https://roofscan-h3bn.onrender.com/
 
 **Команда:** Айдай (лид), Аделина (питч), Айганыш (backend), Милана (дизайн), Жанель (ML и карта)
 HACK BISHKEK, трек 1 — Urban Mobility & Environment
