@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoofScan — какие крыши Бишкека окупят солнечные панели</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+
+<div class="bar">
+  <div class="card brand">RoofScan<small>Бишкек · какие крыши окупят солнечные панели</small></div>
+  <button id="filter" class="btn">Только подходящие</button>
+  <a class="btn" href="metrics.html">Как мы считаем</a>
+  <div id="warn"></div>
+</div>
+
+<div class="card legend">
+  <b>Пригодность под панели</b><br>
+  <i style="background:#1d6b4f"></i>80+ &nbsp;
+  <i style="background:#5ea47f"></i>60–80 &nbsp;
+  <i style="background:#b9c9bd"></i>40–60 &nbsp;
+  <i style="background:#d8d8d2"></i>&lt;40
+</div>
+
+<aside id="panel"><button class="close" onclick="closePanel()">×</button><div class="inner" id="panelBody"></div></aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="map.js"></script>
+</body>
+</html>

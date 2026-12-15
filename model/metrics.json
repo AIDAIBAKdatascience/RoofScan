@@ -1,0 +1,54 @@
+{
+  "model": "GradientBoostingClassifier на геометрии контура и тегах OSM",
+  "features": [
+    "area_log",
+    "compactness",
+    "rect_fill",
+    "levels",
+    "n_vertices",
+    "elongation",
+    "kind_commercial",
+    "kind_retail",
+    "kind_office",
+    "kind_apartments",
+    "kind_school",
+    "kind_industrial",
+    "kind_warehouse",
+    "kind_house",
+    "kind_yes",
+    "kind_other"
+  ],
+  "train_size": 98,
+  "test_size": 42,
+  "model_metrics": {
+    "accuracy": 0.952,
+    "precision": 0.971,
+    "recall": 0.971,
+    "f1": 0.971,
+    "confusion": {
+      "tp": 33,
+      "fp": 1,
+      "fn": 1,
+      "tn": 7
+    },
+    "n": 42
+  },
+  "baseline": {
+    "rule": "все крыши считаем плоскими",
+    "accuracy": 0.81,
+    "precision": 0.81,
+    "recall": 1.0,
+    "f1": 0.895,
+    "confusion": {
+      "tp": 34,
+      "fp": 8,
+      "fn": 0,
+      "tn": 0
+    },
+    "n": 42
+  },
+  "f1_gain_over_baseline": 0.076,
+  "data_source": "data/demo_buildings.geojson",
+  "labels_from": "тег roof:shape в OSM",
+  "caveat": "Метрики на этом наборе. При смене данных перезапустить train.py."
+}

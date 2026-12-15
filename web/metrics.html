@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RoofScan — как мы считаем</title><link rel="stylesheet" href="style.css">
+<style>body{background:#fff}.wrap{max-width:720px;margin:0 auto;padding:34px 20px 60px}
+h1{font-size:25px;margin-bottom:6px}h2{font-size:17px;margin:26px 0 8px}
+table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
+td,th{border:1px solid #e0e4df;padding:7px 9px;text-align:left}th{background:#f3f5f2}
+code{background:#f1f3f0;padding:1px 5px;border-radius:4px;font-size:13px}
+.m{font-size:13px;color:#5d6b64}</style></head>
+<body><div class="wrap">
+<p><a href="/">← к карте</a></p>
+<h1>Как мы считаем</h1>
+<p class="m">Страница собирается из того же файла метрик, что лежит в репозитории. Ничего не вписано руками.</p>
+<div id="out">Загружаю…</div>
+</div>
+<script>
+const fmt = n => n==null?'—':n;
+fetch('/api/meta').then(r=>r.json()).then(m=>{
+  const mm = m.model_metrics;
+  let h = '';
+  h += `<h2>Данные</h2><table>
+    <tr><th>Источник</th><td>${m.input}</td></tr>
+    <tr><th>Зданий</th><td>${m.n_buildings}</td></tr>
+    <tr><th>Из них синтетических</th><td>${m.n_synthetic}</td></tr>
+    <tr><th>Оценка затенения</th><td>плотность застройки в радиусе ${m.shading_radius_m} м, считается из тех же контуров OSM</td></tr>
+    <tr><th>Выработка</th><td>${JSON.parse(m.pvout_specific).value} кВт·ч на 1 кВт в год — ${JSON.parse(m.pvout_specific).source}</td></tr></table>`;
+  if (mm) {
+    const a = mm.model_metrics, b = mm.baseline;
+    h += `<h2>Модель: ${mm.model}</h2>
+      <p class="m">Метки берутся из тега <code>roof:shape</code> в OpenStreetMap. Свой датасет не собираем.</p>
+      <table><tr><th></th><th>Модель</th><th>Baseline: ${b.rule}</th></tr>
+      <tr><td>Accuracy</td><td>${a.accuracy}</td><td>${b.accuracy}</td></tr>
+      <tr><td>Precision</td><td>${a.precision}</td><td>${b.precision}</td></tr>
+      <tr><td>Recall</td><td>${a.recall}</td><td>${b.recall}</td></tr>
+      <tr><td>F1</td><td><b>${a.f1}</b></td><td>${b.f1}</td></tr></table>
+      <p class="m">Обучение: ${mm.train_size} зданий, тест: ${mm.test_size}. Прирост F1 над baseline: <b>${mm.f1_gain_over_baseline}</b>.
+      Матрица ошибок на тесте: TP ${a.confusion.tp}, FP ${a.confusion.fp}, FN ${a.confusion.fn}, TN ${a.confusion.tn}.</p>`;
+  } else { h += `<h2>Модель</h2><p>Модель не обучена. Запустите <code>python model/train.py</code>.</p>`; }
+  h += `<h2>Скор пригодности</h2>
+    <p>score = 40% × «крыша плоская» + 35% × площадь + 25% × «мало соседей». Веса лежат в <code>config.py</code>.</p>
+    <h2>Деньги</h2>
+    <p>Мощность: <code>площадь × доля полезной площади / м² на кВт</code>.
+       Выработка: <code>мощность × PVOUT</code> из PVGIS, минус поправка на затенение.
+       Экономия: что здание съест само — по тарифу, излишки — по цене приёма в сеть.
+       Все входы в <code>config.py</code>, у каждого указан источник.</p>`;
+  if ((m.unverified_inputs||[]).length) {
+    h += `<h2>Что ещё не подтверждено</h2><table><tr><th>Параметр</th><th>Значение</th><th>Откуда взять</th></tr>`;
+    m.unverified_inputs.forEach(u=>{h+=`<tr><td><code>${u.name}</code></td><td>${u.value} ${u.unit}</td><td>${u.source}</td></tr>`});
+    h += `</table><p class="m">Пока эти числа не подтверждены, суммы на карте — предварительная оценка, и мы так и пишем.</p>`;
+  }
+  h += `<h2>Чего сервис не делает</h2><p>Не проверяет, выдержит ли кровля вес панелей, и не считает затенение по высотам соседних зданий. Это делает инженер.
+     Сервис сужает тысячи зданий до десятка кандидатов, к которым имеет смысл его звать.</p>`;
+  document.getElementById('out').innerHTML = h;
+});
+</script></body></html>

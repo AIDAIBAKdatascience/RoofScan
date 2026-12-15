@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+roofscan.db
+data/buildings.geojson
+.venv/
+.DS_Store
