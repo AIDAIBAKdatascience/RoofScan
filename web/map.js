@@ -25,53 +25,90 @@ async function load() {
   const r = await fetch(`${API}/api/buildings?suitable_only=${onlySuitable}`);
   const gj = await r.json();
   if (layer) map.removeLayer(layer);
+  selected = null;
   layer = L.geoJSON(gj, {
     style: f => ({color: '#2d3b34', weight: .7, fillColor: color(f.properties.score), fillOpacity: .78}),
     onEachFeature: (f, l) => {
-      l.bindTooltip(`${f.properties.kind} · ${f.properties.kwp} кВт · скор ${f.properties.score}`, {sticky: true});
+      l.bindTooltip(`${kindName(f.properties.kind)} · ${fmt(f.properties.kwp)} кВт · балл ${Math.round(f.properties.score)}`, {sticky: true});
       l.on('click', () => openBuilding(f.id));
     }
   }).addTo(map);
   if (gj.features.length) map.fitBounds(layer.getBounds(), {padding: [40, 40]});
 }
 
+const KINDS = {commercial: 'Бизнес-центр', retail: 'Торговое здание', office: 'Офисное здание',
+  apartments: 'Жилой дом', school: 'Школа', industrial: 'Промышленное здание',
+  warehouse: 'Склад', house: 'Частный дом'};
+const kindName = k => KINDS[k] || 'Здание';
+const band = s => s >= 80 ? 'балл 80+' : s >= 60 ? 'балл 60–80' : s >= 40 ? 'балл 40–60' : 'балл ниже 40';
+// Названия зданий приходят из OSM, их пишет кто угодно, поэтому экранируем.
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+const NORMAL = {color: '#2d3b34', weight: .7};
+let selected = null;
+
+function select(id) {
+  if (selected) selected.setStyle(NORMAL);
+  selected = null;
+  if (id != null && layer) layer.eachLayer(l => { if (l.feature.id === id) selected = l; });
+  if (selected) { selected.setStyle({color: '#0b2b1f', weight: 3}); selected.bringToFront(); }
+}
+
 async function openBuilding(id) {
+  select(id);
   const b = await (await fetch(`${API}/api/buildings/${id}`)).json();
   const roof = b.roof_type === 'flat' ? 'Плоская' : 'Скатная';
-  const src = b.roof_source === 'model' ? 'модель' : 'правило (baseline)';
-  const money = b.needs_measurement
-    ? `<div class="row"><span class="k">Экономия в год</span><span class="v">нужен замер</span></div>`
-    : `<div class="row"><span class="k">Экономия в год</span><span class="v">${fmt(b.annual_kgs)} сом</span></div>`;
-  const pay = b.needs_measurement
-    ? `<div class="row"><span class="k">Окупаемость</span><span class="v">нужен замер</span></div>`
-    : `<div class="row"><span class="k">Окупаемость, оценка</span><span class="v">${b.payback_years} лет</span></div>`;
+  const src = b.roof_source === 'model' ? 'модель' : 'правило';
+  const num = String(b.id).split('/').pop();
+  const score = Math.round(b.score);
+  const selfPct = b.annual_kwh ? Math.round(b.self_kwh / b.annual_kwh * 100) : 0;
+  const shadePct = Math.round(b.shading * 100);
+  const row = (k, v) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+  // Пока входные числа не подтверждены, сумм не показываем.
+  const money = v => b.needs_measurement ? '<span class="pill warnpill">нужен замер</span>' : v;
 
   document.getElementById('panelBody').innerHTML = `
-    <h2>${b.name || b.kind} <span style="color:#8a978f;font-weight:400">${b.id}</span></h2>
-    <div class="sub">${b.why}</div>
-    <div class="scorebig">${b.score}<span> / 100 пригодность под панели</span></div>
-    <div class="rows">
-      <div class="row"><span class="k">Мощность, которая встанет</span><span class="v"><b>${b.kwp} кВт</b></span></div>
-      <div class="row"><span class="k">Выработка в год</span><span class="v">${fmt(b.annual_kwh)} кВт·ч</span></div>
-      <div class="row"><span class="k">— съест само здание</span><span class="v">${fmt(b.self_kwh)} кВт·ч</span></div>
-      <div class="row"><span class="k">— уйдёт в сеть</span><span class="v">${fmt(b.surplus_kwh)} кВт·ч</span></div>
-      ${money}
-      <div class="row"><span class="k">Стоимость установки</span><span class="v">${fmt(b.capex_kgs)} сом</span></div>
-      ${pay}
-      <div class="row"><span class="k">Тип кровли</span><span class="v">${roof}, p=${b.roof_prob} <small style="color:#8a978f">(${src})</small></span></div>
-      <div class="row"><span class="k">Площадь кровли</span><span class="v">${fmt(b.area_m2)} м²</span></div>
-      <div class="row"><span class="k">Застройка вокруг</span><span class="v">${Math.round(b.shading * 100)}% — риск затенения</span></div>
+    <h2>${esc(b.name || kindName(b.kind))} <span class="num">№${esc(num)}</span></h2>
+    <div class="scorebox">
+      <div class="ring" style="--p:${score};--c:${color(b.score)}"><b>${score}</b></div>
+      <div>
+        <div class="st">Пригодность под панели</div>
+        <div class="ss">${score} из 100 баллов</div>
+        <span class="pill" style="background:${color(b.score)};color:${b.score >= 60 ? '#fff' : '#17241f'}">${band(b.score)}</span>
+      </div>
     </div>
+    <div class="tiles">
+      <div class="tile"><span>Мощность, которая встанет</span><b>${fmt(b.kwp)} <small>кВт</small></b></div>
+      <div class="tile"><span>Выработка в год</span><b>${fmt(b.annual_kwh)} <small>кВт·ч</small></b></div>
+    </div>
+    <h3>Куда пойдёт выработка</h3>
+    <div class="meter"><i style="width:${selfPct}%;background:#5ea47f"></i></div>
+    <div class="split">
+      <div><i style="background:#5ea47f"></i>съест само здание<b>${fmt(b.self_kwh)} кВт·ч</b></div>
+      <div><i style="background:#dfe5df"></i>уйдёт в сеть<b>${fmt(b.surplus_kwh)} кВт·ч</b></div>
+    </div>
+    <h3>Деньги</h3>
+    ${row('Экономия в год', money(`${fmt(b.annual_kgs)} сом`))}
+    ${row('Стоимость установки', money(`${fmt(b.capex_kgs)} сом`))}
+    ${row('Окупаемость', money(`${b.payback_years} лет`))}
+    <h3>Крыша и здание</h3>
+    ${row('Тип кровли', `${roof}, p=${b.roof_prob} (${src})`)}
+    ${row('Площадь кровли', `${fmt(b.area_m2)} м²`)}
+    ${row('Застройка вокруг', `${shadePct}% — риск затенения`)}
+    <div class="meter thin"><i style="width:${shadePct}%;background:#d9a400"></i></div>
     <div class="note">
-      Затенение считается грубо, по плотности соседних зданий. Точный расчёт
-      требует высот и модели горизонта — это следующий шаг.<br><br>
+      <b>Как читать результат</b><br>
+      Почему такой балл: ${esc(b.why)}.<br><br>
+      Затенение считается грубо, по плотности соседних зданий.
       Выдержит ли кровля вес панелей, по снимку определить нельзя — это проверяет инженер.
-      Сервис сужает тысячи зданий до десятка кандидатов, к которым имеет смысл его звать.
     </div>`;
   document.getElementById('panel').classList.add('open');
 }
 
-function closePanel() { document.getElementById('panel').classList.remove('open'); }
+function closePanel() {
+  document.getElementById('panel').classList.remove('open');
+  select(null);
+}
 
 document.getElementById('filter').onclick = e => {
   onlySuitable = !onlySuitable;
