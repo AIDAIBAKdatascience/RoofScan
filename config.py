@@ -47,12 +47,18 @@ USABLE_ROOF_SHARE = {"value": 0.55, "unit": "доля", "source": "ЗАГЛУШ�
 M2_PER_KWP = {"value": 8.0, "unit": "м2/кВт", "source": "ЗАГЛУШКА — спросить поставщика панелей", "verified": False}
 
 # --- Деньги -----------------------------------------------------------------
-TARIFF_ELEC_KGS_PER_KWH = {"value": 2.70, "unit": "сом/кВт*ч", "source": "ЗАГЛУШКА — из счёта за электричество", "verified": False}
-# Цена, по которой сеть принимает излишки при микрогенерации.
-FEED_IN_KGS_PER_KWH = {"value": 1.50, "unit": "сом/кВт*ч", "source": "ЗАГЛУШКА — правила микрогенерации КР", "verified": False}
+# Тариф для коммерческих потребителей, без налогов. Для жилых домов тариф другой,
+# поэтому сайт не показывает для них деньги.
+TARIFF_ELEC_KGS_PER_KWH = {"value": 4.33, "unit": "сом/кВт*ч", "source": "Приказ № 103 от 24.04.2026, коммерческие потребители, без налогов (regultek.gov.kg)", "verified": True}
+# Цена, по которой сеть принимает излишки при микрогенерации. Действует только для
+# станций до 15 кВт, для больших излишки в деньгах считаем нулём.
+FEED_IN_MAX_KWP = 15
+FEED_IN_KGS_PER_KWH = {"value": 1.45, "unit": "сом/кВт*ч", "source": "Выкуп микрогенерации в 2026 году, станции до 15 кВт (ecoconcept.kg/solar)", "verified": True}
 # Доля выработки, которую здание съедает само. Остальное уходит в сеть.
 SELF_CONSUMPTION_SHARE = {"value": 0.70, "unit": "доля", "source": "ЗАГЛУШКА — зависит от графика нагрузки здания", "verified": False}
-CAPEX_KGS_PER_KWP = {"value": 70000, "unit": "сом/кВт", "source": "ЗАГЛУШКА — у поставщика панелей в Бишкеке", "verified": False}
+# value — нижняя граница, high — верхняя. Для станций от 20 кВт нужна смета поставщика,
+# поэтому пока verified=False.
+CAPEX_KGS_PER_KWP = {"value": 48100, "high": 63000, "unit": "сом/кВт", "source": "Ориентир: ecoconcept.kg (от 48 100 с монтажом), Tazabek (5 кВт за 315 тыс.). Нужна смета на большую крышу", "verified": False}
 
 # --- Скоринг ----------------------------------------------------------------
 W_FLAT = 0.40    # плоская крыша: панели можно поставить под оптимальным углом
@@ -67,5 +73,8 @@ def unverified():
     out = []
     for name, v in globals().items():
         if isinstance(v, dict) and "verified" in v and not v["verified"]:
-            out.append({"name": name, "value": v["value"], "unit": v["unit"], "source": v["source"]})
+            item = {"name": name, "value": v["value"], "unit": v["unit"], "source": v["source"]}
+            if "high" in v:
+                item["high"] = v["high"]
+            out.append(item)
     return out
