@@ -66,7 +66,7 @@ def main():
 
     model_m = metrics(yte, clf.predict(Xte))
 
-    # Baseline: «все крыши плоские». Если модель его не обгоняет — модель бесполезна.
+    # Baseline: все крыши того типа, которого больше в обучении. Если модель его не обгоняет — она бесполезна.
     major = int(round(ytr.mean()))
     base_m = metrics(yte, np.full_like(yte, major))
 
@@ -76,7 +76,7 @@ def main():
         "train_size": int(len(ytr)),
         "test_size": int(len(yte)),
         "model_metrics": model_m,
-        "baseline": {"rule": "все крыши считаем плоскими", **base_m},
+        "baseline": {"rule": "все крыши считаем " + ("плоскими" if major else "скатными"), **base_m},
         "f1_gain_over_baseline": round(model_m["f1"] - base_m["f1"], 3),
         "data_source": a.input,
         "labels_from": "тег roof:shape в OSM",
