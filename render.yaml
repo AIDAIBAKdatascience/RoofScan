@@ -2,6 +2,6 @@ services:
   - type: web
     name: roofscan
     runtime: python
-    buildCommand: "pip install -r requirements.txt && python data/make_demo_data.py && python model/train.py && python tools/build_db.py"
+    buildCommand: "pip install -r requirements.txt && python model/train.py --input data/osm_buildings.geojson && python tools/build_db.py --input data/osm_buildings.geojson"
     startCommand: "uvicorn api.main:app --host 0.0.0.0 --port $PORT"
     plan: free
