@@ -78,11 +78,25 @@ def built_density(buildings, radius_m=300.0):
     Заменить на Landsat LST, когда появится растр.
     """
     circle = math.pi * radius_m ** 2
+    if not buildings:
+        return []
+    # Сетка: сравниваем здание только с соседними клетками, а не со всем городом.
+    # Иначе на реальной выгрузке OSM сборка базы идёт минутами вместо секунд.
+    lat_max = max(abs(b["lat"]) for b in buildings)
+    dlat = radius_m / 111000.0
+    dlon = radius_m / (111000.0 * math.cos(math.radians(lat_max)))
+    cells = {}
+    for b in buildings:
+        key = (int(b["lon"] // dlon), int(b["lat"] // dlat))
+        cells.setdefault(key, []).append(b)
     out = []
     for b in buildings:
+        cx, cy = int(b["lon"] // dlon), int(b["lat"] // dlat)
         s = 0.0
-        for o in buildings:
-            if haversine_m(b["lon"], b["lat"], o["lon"], o["lat"]) <= radius_m:
-                s += o["area_m2"]
+        for i in (cx - 1, cx, cx + 1):
+            for j in (cy - 1, cy, cy + 1):
+                for o in cells.get((i, j), ()):
+                    if haversine_m(b["lon"], b["lat"], o["lon"], o["lat"]) <= radius_m:
+                        s += o["area_m2"]
         out.append(min(1.0, s / circle))
     return out
