@@ -16,7 +16,7 @@ async function boot() {
   if (Number(META.n_synthetic) > 0)
     w.push(`Данные синтетические (${META.n_synthetic} зданий). Заменить на выгрузку OSM.`);
   if ((META.unverified_inputs || []).length)
-    w.push(`${META.unverified_inputs.length} входных чисел не подтверждены — суммы предварительные.`);
+    w.push(`Не подтверждено входных чисел: ${META.unverified_inputs.length}. Суммы предварительные.`);
   if (w.length) document.getElementById('warn').innerHTML = `<div class="card warn">${w.join('<br>')}</div>`;
   load();
 }
@@ -54,6 +54,35 @@ function select(id) {
   if (selected) { selected.setStyle({color: '#0b2b1f', weight: 3}); selected.bringToFront(); }
 }
 
+const HOMES = ['apartments', 'house', 'residential', 'detached', 'dormitory', 'semidetached_house', 'terrace'];
+const som = n => n >= 1e6 ? `${(n / 1e6).toLocaleString('ru-RU', {maximumFractionDigits: 1})} млн сом`
+  : `${fmt(Math.round(n / 1000))} тыс. сом`;
+
+// Пока не все входные числа подтверждены, показываем диапазон и пишем, что это оценка.
+function moneyBlock(b) {
+  const hint = t => `<div class="ss" style="margin-top:8px">${t}</div>`;
+  if (HOMES.includes(b.kind)) {
+    const p = '<span class="pill warnpill">нужен замер</span>';
+    return {badge: '', save: p, capex: p, payback: p,
+      hint: hint('Для жилых домов тариф другой, поэтому здесь сумм не показываем.')};
+  }
+  if (!b.needs_measurement)
+    return {badge: '', save: som(b.annual_kgs), capex: som(b.capex_kgs), payback: `${b.payback_years} лет`, hint: ''};
+  const cap = (META.unverified_inputs || []).find(u => u.name === 'CAPEX_KGS_PER_KWP');
+  const k = cap && cap.high ? cap.high / cap.value : 1;
+  const lo = b.capex_kgs, hi = b.capex_kgs * k;
+  const yr = c => Math.round(c / b.annual_kgs);
+  const selfPct = Math.round(b.self_kwh / b.annual_kwh * 100);
+  return {
+    badge: '<span class="pill warnpill">предварительно</span>',
+    save: `≈ ${som(b.annual_kgs)}`,
+    capex: k === 1 ? `≈ ${som(lo)}` : hi >= 1e7 ? `≈ ${Math.round(lo / 1e6)}–${Math.round(hi / 1e6)} млн сом` : `${som(lo)} – ${som(hi)}`,
+    payback: yr(lo) === yr(hi) ? `≈ ${yr(lo)} лет` : `≈ ${yr(lo)}–${yr(hi)} лет`,
+    hint: hint(`Оценка по тарифу для бизнеса, если здание само потребляет ${selfPct}% выработки. Точную смету даёт установщик.`
+      + (['yes', 'other'].includes(b.kind) ? ' Тип здания на карте не уточнён: если это жилой дом, тариф будет другой.' : '')),
+  };
+}
+
 async function openBuilding(id) {
   select(id);
   const b = await (await fetch(`${API}/api/buildings/${id}`)).json();
@@ -64,8 +93,7 @@ async function openBuilding(id) {
   const selfPct = b.annual_kwh ? Math.round(b.self_kwh / b.annual_kwh * 100) : 0;
   const shadePct = Math.round(b.shading * 100);
   const row = (k, v) => `<div class="row"><span class="k">${k}</span><span class="v">${v}</span></div>`;
-  // Пока входные числа не подтверждены, сумм не показываем.
-  const money = v => b.needs_measurement ? '<span class="pill warnpill">нужен замер</span>' : v;
+  const m = moneyBlock(b);
 
   document.getElementById('panelBody').innerHTML = `
     <h2>${esc(b.name || kindName(b.kind))} <span class="num">№${esc(num)}</span></h2>
@@ -87,10 +115,11 @@ async function openBuilding(id) {
       <div><i style="background:#5ea47f"></i>съест само здание<b>${fmt(b.self_kwh)} кВт·ч</b></div>
       <div><i style="background:#dfe5df"></i>уйдёт в сеть<b>${fmt(b.surplus_kwh)} кВт·ч</b></div>
     </div>
-    <h3>Деньги</h3>
-    ${row('Экономия в год', money(`${fmt(b.annual_kgs)} сом`))}
-    ${row('Стоимость установки', money(`${fmt(b.capex_kgs)} сом`))}
-    ${row('Окупаемость', money(`${b.payback_years} лет`))}
+    <h3>Деньги ${m.badge}</h3>
+    ${row('Экономия в год', m.save)}
+    ${row('Стоимость установки', m.capex)}
+    ${row('Окупаемость', m.payback)}
+    ${m.hint}
     <h3>Крыша и здание</h3>
     ${row('Тип кровли', `${roof}, p=${b.roof_prob} (${src})`)}
     ${row('Площадь кровли', `${fmt(b.area_m2)} м²`)}
