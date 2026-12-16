@@ -1,5 +1,5 @@
 const API = location.origin;
-let layer = null, onlySuitable = false, META = null;
+let layer = null, onlySuitable = false, META = null, ALL = null, fitted = false;
 
 const map = L.map('map', {zoomControl: false}).setView([42.8746, 74.5698], 14);
 L.control.zoom({position: 'bottomright'}).addTo(map);
@@ -22,8 +22,9 @@ async function boot() {
 }
 
 async function load() {
-  const r = await fetch(`${API}/api/buildings?suitable_only=${onlySuitable}`);
-  const gj = await r.json();
+  // Сервер отдаёт 2000 лучших крыш, все они уже подходят (60+), поэтому кнопка оставляет самые лучшие.
+  if (!ALL) ALL = await (await fetch(`${API}/api/buildings`)).json();
+  const gj = {...ALL, features: ALL.features.filter(f => !onlySuitable || f.properties.score >= 80)};
   if (layer) map.removeLayer(layer);
   selected = null;
   layer = L.geoJSON(gj, {
@@ -33,7 +34,8 @@ async function load() {
       l.on('click', () => openBuilding(f.id));
     }
   }).addTo(map);
-  if (gj.features.length) map.fitBounds(layer.getBounds(), {padding: [40, 40]});
+  // Масштаб подбираем один раз, чтобы кнопка не сбивала место на карте.
+  if (gj.features.length && !fitted) { map.fitBounds(layer.getBounds(), {padding: [40, 40]}); fitted = true; }
 }
 
 const KINDS = {commercial: 'Бизнес-центр', retail: 'Торговое здание', office: 'Офисное здание',
@@ -139,6 +141,7 @@ function closePanel() {
   select(null);
 }
 
+document.getElementById('filter').textContent = 'Только 80+ баллов';
 document.getElementById('filter').onclick = e => {
   onlySuitable = !onlySuitable;
   e.target.classList.toggle('on', onlySuitable);
