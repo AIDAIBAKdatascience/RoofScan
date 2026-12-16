@@ -49,7 +49,9 @@ def savings(area_m2, shading):
     kwh, kwp = energy(area_m2, shading)
     own = kwh * C.SELF_CONSUMPTION_SHARE["value"]
     surplus = kwh - own
-    money = own * C.TARIFF_ELEC_KGS_PER_KWH["value"] + surplus * C.FEED_IN_KGS_PER_KWH["value"]
+    # Сеть выкупает излишки только у станций до 15 кВт.
+    feed_in = C.FEED_IN_KGS_PER_KWH["value"] if kwp <= C.FEED_IN_MAX_KWP else 0.0
+    money = own * C.TARIFF_ELEC_KGS_PER_KWH["value"] + surplus * feed_in
     capex = kwp * C.CAPEX_KGS_PER_KWP["value"]
     payback = round(capex / money, 1) if money > 0 else None
 
