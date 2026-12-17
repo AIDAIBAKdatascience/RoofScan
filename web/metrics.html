@@ -5,7 +5,7 @@
 h1{font-size:25px;margin-bottom:6px}h2{font-size:17px;margin:26px 0 8px}
 table{border-collapse:collapse;width:100%;margin:10px 0;font-size:14px}
 td,th{border:1px solid #e0e4df;padding:7px 9px;text-align:left}th{background:#f3f5f2}
-code{background:#f1f3f0;padding:1px 5px;border-radius:4px;font-size:13px}
+code{overflow-wrap:anywhere;background:#f1f3f0;padding:1px 5px;border-radius:4px;font-size:13px}
 .m{font-size:13px;color:#5d6b64}</style></head>
 <body><div class="wrap">
 <p><a href="/">← к карте</a></p>
@@ -15,7 +15,52 @@ code{background:#f1f3f0;padding:1px 5px;border-radius:4px;font-size:13px}
 </div>
 <script>
 const fmt = n => n==null?'—':n;
-fetch('/api/meta').then(r=>r.json()).then(m=>{
+// Те же условия кредита, что и в map.js.
+const LOAN = {rate: 0.08, years: 5, max: 50e6};
+const HOMES = ['apartments', 'house', 'residential', 'detached', 'dormitory', 'semidetached_house', 'terrace'];
+const f0 = x => Math.round(x).toLocaleString('ru-RU');
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+async function creditSection(m) {
+  const asked = new URLSearchParams(location.search).get('b') || '';
+  const get = async id => { const r = await fetch('/api/buildings/' + id); return r.ok ? r.json() : null; };
+  let b = /^[a-z]+\/\d+$/.test(asked) ? await get(asked) : null;
+  if (!b || HOMES.includes(b.kind)) b = await get('way/1158621033');   // Технопарк как пример
+  const a = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+  let h = `<h2 id="credit">Кредит</h2>
+    <p>Для примера берём программу «Зелёное и устойчивое финансирование» в рамках проектов Всемирного банка:
+       <b>8% годовых, срок до 5 лет</b>. Лимит: микропредприятия до 3 млн сом, малые до 8 млн, средние до 50 млн.
+       Источник: ${a('https://24.kg/article/do-50-millionov-somov-pod-8-procentov-biznesu-predlagayut-lgotnye-kredity', '24.kg')}.
+       Подойдёт ли программа конкретному зданию, решает банк.</p>`;
+  if (b) {
+    const cap = (m.unverified_inputs || []).find(u => u.name === 'CAPEX_KGS_PER_KWP');
+    const k = cap && cap.high ? cap.high / cap.value : 1;
+    const i = LOAN.rate / 12, n = LOAN.years * 12, pay = x => x * i / (1 - Math.pow(1 + i, -n));
+    const L = [b.capex_kgs, b.capex_kgs * k], save = b.annual_kgs / 12;
+    const tr = (t, fn, u) => `<tr><td>${t}</td><td>${fn(L[0])} ${u}</td><td>${fn(L[1])} ${u}</td></tr>`;
+    h += `<p><b>Пример: ${esc(b.name || 'здание')} №${esc(String(b.id).split('/').pop())}</b>, ${f0(b.kwp)} кВт.</p>
+      <table><tr><th></th><th>Нижняя цена установки</th><th>Верхняя цена установки</th></tr>
+      ${tr('Сумма кредита, вся установка', f0, 'сом')}
+      ${tr('Платёж в месяц', x => f0(pay(x)), 'сом')}
+      ${tr('Экономия на электричестве в месяц', () => f0(save), 'сом')}
+      ${tr('Экономия закрывает', x => Math.round(save / pay(x) * 100), '% платежа')}
+      ${tr('Владелец доплачивает в месяц, первые 5 лет', x => f0(Math.max(0, pay(x) - save)), 'сом')}
+      ${tr('Проценты банку за 5 лет', x => f0(pay(x) * n - x), 'сом')}
+      ${tr('Окупаемость без кредита', x => (x / b.annual_kgs).toFixed(1), 'лет')}
+      ${tr('Окупаемость с кредитом', x => (pay(x) * n / b.annual_kgs).toFixed(1), 'лет')}</table>`;
+    if (L[1] > LOAN.max) h += `<p class="m">Здесь стоимость может быть больше лимита программы, 50 млн сом. Часть денег пришлось бы вложить самим.</p>`;
+  }
+  h += `<p>Платёж одинаковый каждый месяц: <code>сумма × i / (1 − (1 + i)^−n)</code>, где i = 8% / 12, n = 60 месяцев.<br>
+       Экономия в месяц: <code>энергия, которую здание потратит само × 4,33 сом / 12</code>.<br>
+       Окупаемость с кредитом: <code>все платежи банку / экономия в год</code>.</p>
+    <p><b>Что это значит.</b> Первые 5 лет экономия закрывает только часть платежа. Когда кредит выплачен, вся экономия остаётся владельцу.</p>
+    <p class="m">Другие ставки для сравнения: ${a('https://eldik.kg/ru/credits/kredit-zelenye-produkty?for_who=individual', '«Зелёные продукты», Элдик Банк')} — 11%,
+       до 60 месяцев; ${a('https://banks.kg/bank/demir-bank/credits/243', 'KyrSEFF, Демир Банк')} — от 21,5% в сомах. Условия могли измениться, их нужно уточнить в банке.
+       Обслуживание станции и рост тарифа в расчёт не входят.</p>`;
+  return h;
+}
+
+fetch('/api/meta').then(r=>r.json()).then(async m=>{
   const mm = m.model_metrics;
   let h = '';
   h += `<h2>Данные</h2><table>
@@ -44,6 +89,7 @@ fetch('/api/meta').then(r=>r.json()).then(m=>{
        Экономия: что здание съест само — по тарифу, излишки — по цене приёма в сеть, но только для станций до 15 кВт.
        Тариф взят для бизнеса, поэтому для жилых домов сумм не показываем.
        Все входы в <code>config.py</code>, у каждого указан источник.</p>`;
+  h += await creditSection(m);
   if ((m.unverified_inputs||[]).length) {
     h += `<h2>Что ещё не подтверждено</h2><table><tr><th>Параметр</th><th>Значение</th><th>Откуда взять</th></tr>`;
     m.unverified_inputs.forEach(u=>{h+=`<tr><td><code>${u.name}</code></td><td>${u.value}${u.high ? '–' + u.high : ''} ${u.unit}</td><td>${u.source}</td></tr>`});
@@ -52,5 +98,6 @@ fetch('/api/meta').then(r=>r.json()).then(m=>{
   h += `<h2>Чего сервис не делает</h2><p>Не проверяет, выдержит ли кровля вес панелей, и не считает затенение по высотам соседних зданий. Это делает инженер.
      Сервис сужает тысячи зданий до десятка кандидатов, к которым имеет смысл его звать.</p>`;
   document.getElementById('out').innerHTML = h;
+  if (location.hash === '#credit') document.getElementById('credit').scrollIntoView();
 });
 </script></body></html>

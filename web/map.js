@@ -85,6 +85,34 @@ function moneyBlock(b) {
   };
 }
 
+// Пример кредита: программа «Зелёное и устойчивое финансирование» (Всемирный банк),
+// 8% годовых, до 5 лет, до 50 млн сомов для средних предприятий. Источник: 24.kg, декабрь 2026.
+// Подробный расчёт с теми же числами на странице metrics.html.
+const LOAN = {rate: 0.08, years: 5, max: 50e6};
+
+function loanBlock(b) {
+  if (HOMES.includes(b.kind) || !b.annual_kgs) return '';
+  const cap = (META.unverified_inputs || []).find(u => u.name === 'CAPEX_KGS_PER_KWP');
+  const k = cap && cap.high ? cap.high / cap.value : 1;
+  const lo = b.capex_kgs, hi = lo * k;
+  const row = (a, v) => `<div class="row"><span class="k">${a}</span><span class="v">${v}</span></div>`;
+  const head = '<h3>Кредит <span class="pill warnpill">пример</span></h3>';
+  const more = `metrics.html?b=${encodeURIComponent(b.id)}#credit`;
+  if (hi > LOAN.max)
+    return `${head}<div class="ss">Стоимость может быть больше лимита льготной программы, 50 млн сом.
+      <a href="${more}">Подробно: как мы считаем</a></div>`;
+  const m = LOAN.rate / 12, n = LOAN.years * 12;
+  const pay = x => x * m / (1 - Math.pow(1 + m, -n));       // равный платёж в месяц
+  const save = b.annual_kgs / 12;
+  const rng = (x, y, f) => k > 1 ? `≈ ${f(x)}–${f(y)}` : `≈ ${f(x)}`;
+  const th = x => fmt(x / 1000);
+  return `${head}
+    ${row('8% годовых, 5 лет', `${rng(pay(lo), pay(hi), th)} тыс. сом/мес`)}
+    <div class="ss" style="margin-top:8px">Экономия закроет примерно
+      ${Math.round(save / pay(hi) * 100)}–${Math.round(save / pay(lo) * 100)}% платежа.
+      <a href="${more}">Подробно: как мы считаем</a></div>`;
+}
+
 async function openBuilding(id) {
   select(id);
   const b = await (await fetch(`${API}/api/buildings/${id}`)).json();
@@ -122,6 +150,7 @@ async function openBuilding(id) {
     ${row('Стоимость установки', m.capex)}
     ${row('Окупаемость', m.payback)}
     ${m.hint}
+    ${loanBlock(b)}
     <h3>Крыша и здание</h3>
     ${row('Тип кровли', `${roof}, p=${b.roof_prob} (${src})`)}
     ${row('Площадь кровли', `${fmt(b.area_m2)} м²`)}
