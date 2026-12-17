@@ -1,0 +1,10 @@
+{
+  "city": "Бишкек",
+  "lat": 42.8746,
+  "lon": 74.5698,
+  "pvout_kwh_per_kwp_year": 1620.4,
+  "optimal_tilt_deg": 42,
+  "optimal_azimuth_deg": -8,
+  "system_loss_pct": 14.0,
+  "source": "PVGIS v5.2 (JRC, Еврокомиссия), запрос по координатам 42.8746, 74.5698"
+}
