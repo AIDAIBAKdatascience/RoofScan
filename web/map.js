@@ -1,5 +1,5 @@
 const API = location.origin;
-let layer = null, onlySuitable = false, META = null, ALL = null, fitted = false;
+let layer = null, onlySuitable = true, META = null, ALL = null;
 
 const map = L.map('map', {zoomControl: false}).setView([42.8746, 74.5698], 14);
 L.control.zoom({position: 'bottomright'}).addTo(map);
@@ -35,7 +35,7 @@ async function load() {
     }
   }).addTo(map);
   // Масштаб подбираем один раз, чтобы кнопка не сбивала место на карте.
-  if (gj.features.length && !fitted) { map.fitBounds(layer.getBounds(), {padding: [40, 40]}); fitted = true; }
+  
 }
 
 const KINDS = {commercial: 'Бизнес-центр', retail: 'Торговое здание', office: 'Офисное здание',
